@@ -346,7 +346,7 @@ input {
   position: relative;
   min-height: 100%;
   width: 100%;
-  padding: 16px 24px 12px;
+  padding: 16px 0 12px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -406,6 +406,16 @@ input {
   outline: none;
   border-radius: 0;
 }
+@media (max-width: 480px) {
+  .equation {
+    font-size: 18px;
+    padding: 8px 14px;
+    gap: 6px;
+  }
+  .inline-answer-input {
+    width: 48px;
+  }
+}
 
 .inline-answer-input::placeholder {
   color: #000;
@@ -450,6 +460,12 @@ input {
     rotate(var(--banana-rot));
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+}
+@media (max-width: 480px) {
+  .flying-banana {
+    width: 72px;
+    height: 72px;
+  }
 }
 
 .flying-banana.instant {
