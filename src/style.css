@@ -36,6 +36,130 @@ input {
   font: inherit;
 }
 
+/* Отдельный экран настроек при старте */
+.start-screen {
+  width: min(100% - 32px, 560px);
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.start-screen[hidden] {
+  display: none;
+}
+
+.start-card {
+  width: 100%;
+  padding: 24px 24px 22px;
+  border-radius: 24px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--yellow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.start-mascots {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  min-height: 118px;
+}
+
+.start-monkey {
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  animation: bounce 0.9s infinite alternate ease-in-out;
+}
+
+.start-banana {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  transform: rotate(-16deg);
+  animation: start-banana-bob 0.9s infinite alternate ease-in-out;
+}
+
+@keyframes start-banana-bob {
+  from {
+    transform: translateY(0) rotate(-16deg);
+  }
+  to {
+    transform: translateY(-9px) rotate(-4deg);
+  }
+}
+
+.start-title {
+  margin: 0;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 900;
+}
+
+.start-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: #fafafa;
+  border: 2px solid #ececec;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.field input[type="number"] {
+  width: 96px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: none;
+  background: #fff;
+  text-align: right;
+  font-weight: 900;
+}
+
+.ops-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ops-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.field-toggle input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.settings-error {
+  margin: 0;
+  color: #c04b37;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* Игровой экран */
 .game {
   width: min(100% - 32px, 1040px);
   height: 100%;
@@ -44,6 +168,10 @@ input {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.game[hidden] {
+  display: none;
 }
 
 .hud {
@@ -127,6 +255,22 @@ input {
   animation: pulse 0.7s infinite alternate;
 }
 
+.settings-btn {
+  height: 36px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.settings-btn:hover {
+  background: var(--yellow);
+}
+
 @keyframes pulse {
   to {
     transform: scale(1.06);
@@ -142,17 +286,15 @@ input {
   flex-direction: column;
 }
 
-/* Скролл-контейнер: по умолчанию в самом низу */
 .chain-scroll {
   position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
-  overflow-y: scroll; /* не мигает при появлении/исчезновении скролла */
+  overflow-y: scroll;
   scrollbar-gutter: stable;
 }
 
-/* Внутренняя сцена: min-height 100%, примеры сверху, обезьянка прижата к низу */
 .chain-stage {
   position: relative;
   min-height: 100%;
@@ -168,7 +310,7 @@ input {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 20px; /* фиксированный воздух между примерами */
+  gap: 20px;
 }
 
 .equation-row {
@@ -181,12 +323,10 @@ input {
   animation: appear 0.22s ease both;
 }
 
-/* Нечётные по счёту (1-й, 3-й, 5-й -> index 0, 2, 4) — слева */
 .equation-row.is-odd {
   align-self: flex-start;
 }
 
-/* Чётные по счёту (2-й, 4-й, 6-й -> index 1, 3, 5) — справа */
 .equation-row.is-even {
   align-self: flex-end;
 }
@@ -219,12 +359,9 @@ input {
   outline: none;
   border-radius: 0;
 }
+
 .inline-answer-input::placeholder {
   color: #000;
-}
-
-.inline-answer-input:focus {
-  /* box-shadow: 0 0 0 3px #17130e26; */
 }
 
 .inline-answer-input:disabled {
@@ -232,7 +369,6 @@ input {
   opacity: 0.7;
 }
 
-/* Обезьянка в том же контейнере, прижата к низу, фиксированный размер */
 .monkey-wrap {
   width: 180px;
   height: 180px;
@@ -252,7 +388,6 @@ input {
   filter: drop-shadow(0 5px 2px #0001);
 }
 
-/* Один крупный банан поверх всей сцены */
 .flying-banana {
   position: absolute;
   top: 0;
@@ -282,16 +417,23 @@ input {
   filter: drop-shadow(0 6px 4px #0003);
 }
 
-.play-area.won .flying-banana img {
-  animation: banana-img-bounce 0.45s infinite alternate;
+.play-area.won .flying-banana {
+  transition: none;
+  animation: banana-jump 0.45s infinite alternate ease-in-out;
 }
 
-@keyframes banana-img-bounce {
+.play-area.won .flying-banana img {
+  animation: none;
+}
+
+@keyframes banana-jump {
   from {
-    transform: translateY(0) rotate(0deg);
+    transform: translate3d(var(--banana-x), var(--banana-y), 0)
+      rotate(var(--banana-rot));
   }
   to {
-    transform: translateY(-10px) rotate(3deg);
+    transform: translate3d(var(--banana-x), calc(var(--banana-y) - 12px), 0)
+      rotate(calc(var(--banana-rot) + 10deg));
   }
 }
 
@@ -314,8 +456,31 @@ input {
   display: block;
 }
 
+.play-area.won .finish-message {
+  background: #17130e;
+  color: #ffe500;
+  border: 3px solid #ffe500;
+  border-radius: 999px;
+  box-shadow: 0 8px 0 #2fb36d;
+  transform: rotate(-3deg) scale(1.06);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.play-area.lost .finish-message {
+  background: #fff2ef;
+  color: #b83b27;
+  border: 3px dashed #b83b27;
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 #b83b2726;
+  transform: rotate(3deg);
+  font-size: 24px;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+}
+
 .play-area.won .monkey-wrap {
-  animation: bounce 0.45s infinite alternate;
+  /* animation: bounce 0.45s infinite alternate; */
 }
 
 .play-area.lost .monkey-wrap {
@@ -357,6 +522,12 @@ input {
   font-size: 16px;
   font-weight: 900;
   cursor: pointer;
+}
+
+.start-form .start-button {
+  width: 100%;
+  margin-top: 4px;
+  box-shadow: 0 4px 0 var(--ink);
 }
 
 .start-button.visible {

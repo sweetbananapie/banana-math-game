@@ -1,19 +1,177 @@
-import { GameEngine, numberToWords, type GameSnapshot } from "./game-engine";
+import {
+  GameEngine,
+  numberToWords,
+  type GameSnapshot,
+  type Operator,
+} from "./game-engine";
 import "./style.css";
 
-const engine = new GameEngine({
-  steps: 1,
+const STORAGE_KEY = "banana_math_settings_v1";
+
+interface SavedSettings {
+  steps: number;
+  durationSeconds: number;
+  maxNumber: number;
+  minNumber: number;
+  operators: Operator[];
+  excludeOperandAnswers: boolean;
+}
+
+let bananaJumpTimer: number | null = null;
+
+function clearBananaJumpState(): void {
+  if (bananaJumpTimer !== null) {
+    window.clearTimeout(bananaJumpTimer);
+    bananaJumpTimer = null;
+  }
+  $("#play-area").classList.remove("banana-landed");
+}
+
+function scheduleBananaJumpAfterFlight(): void {
+  clearBananaJumpState();
+
+  const onTransitionEnd = (event: TransitionEvent) => {
+    if (event.target !== banana || event.propertyName !== "transform") return;
+    cleanup();
+    if (latestState?.status === "won") {
+      $("#play-area").classList.add("banana-landed");
+    }
+  };
+
+  const cleanup = () => {
+    banana.removeEventListener("transitionend", onTransitionEnd);
+    if (bananaJumpTimer !== null) {
+      window.clearTimeout(bananaJumpTimer);
+      bananaJumpTimer = null;
+    }
+  };
+
+  banana.addEventListener("transitionend", onTransitionEnd);
+  // Фолбэк, если координаты совпали и transitionend не сработает
+  bananaJumpTimer = window.setTimeout(() => {
+    cleanup();
+    if (latestState?.status === "won") {
+      $("#play-area").classList.add("banana-landed");
+    }
+  }, 600);
+}
+
+const DEFAULT_SETTINGS: SavedSettings = {
+  steps: 5,
   durationSeconds: 35,
   maxNumber: 12,
   minNumber: 1,
   operators: ["+", "-"],
-});
+  excludeOperandAnswers: true,
+};
+
+function clampInt(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function loadSettings(): SavedSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<SavedSettings>;
+    const minNumber = clampInt(
+      parsed.minNumber,
+      1,
+      50,
+      DEFAULT_SETTINGS.minNumber,
+    );
+    const maxNumber = clampInt(
+      parsed.maxNumber,
+      minNumber * 2,
+      200,
+      Math.max(DEFAULT_SETTINGS.maxNumber, minNumber * 2),
+    );
+    const ops = Array.isArray(parsed.operators)
+      ? parsed.operators.filter(
+          (op): op is Operator => op === "+" || op === "-",
+        )
+      : DEFAULT_SETTINGS.operators;
+
+    return {
+      steps: clampInt(parsed.steps, 1, 50, DEFAULT_SETTINGS.steps),
+      durationSeconds: clampInt(
+        parsed.durationSeconds,
+        5,
+        600,
+        DEFAULT_SETTINGS.durationSeconds,
+      ),
+      maxNumber,
+      minNumber,
+      operators: ops.length ? ops : [...DEFAULT_SETTINGS.operators],
+      excludeOperandAnswers:
+        typeof parsed.excludeOperandAnswers === "boolean"
+          ? parsed.excludeOperandAnswers
+          : DEFAULT_SETTINGS.excludeOperandAnswers,
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings(settings: SavedSettings): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
-let latestState: GameSnapshot = engine.snapshot;
 
 app.innerHTML = `
-  <main class="game">
+  <section class="start-screen" id="start-screen">
+    <div class="start-card">
+      <div class="start-mascots" aria-hidden="true">
+        <img class="start-monkey" src="/assets/monkey-reference.png" alt="" />
+        <img class="start-banana" src="/assets/banana-bunch.png" alt="" />
+      </div>
+      <h1 class="start-title">Настройки раунда</h1>
+      <form class="start-form" id="settings-form">
+        <label class="field">
+          <span>Шагов (steps)</span>
+          <input name="steps" type="number" min="1" max="50" required />
+        </label>
+        <label class="field">
+          <span>Время, сек (durationSeconds)</span>
+          <input name="durationSeconds" type="number" min="5" max="600" required />
+        </label>
+        <label class="field">
+          <span>Мин. число (minNumber)</span>
+          <input name="minNumber" type="number" min="1" max="50" required />
+        </label>
+        <label class="field">
+          <span>Макс. число (maxNumber)</span>
+          <input name="maxNumber" type="number" min="2" max="200" required />
+        </label>
+        <div class="field">
+          <span>Операции</span>
+          <div class="ops-group">
+            <label><input type="checkbox" name="opPlus" value="+" /> +</label>
+            <label><input type="checkbox" name="opMinus" value="-" /> -</label>
+          </div>
+        </div>
+        <label class="field field-toggle">
+          <span>Не показывать операнды в ответе</span>
+          <input name="excludeOperandAnswers" type="checkbox" />
+        </label>
+        <p class="settings-error" id="settings-error" hidden></p>
+        <button class="start-button visible" type="submit">ИГРАТЬ</button>
+      </form>
+    </div>
+  </section>
+
+  <main class="game" id="game-screen" hidden>
     <header class="hud">
       <div class="progress-wrap">
         <span class="progress-caption" id="step-label">0 / 6</span>
@@ -23,6 +181,7 @@ app.innerHTML = `
         <span class="timer-clock" aria-hidden="true"></span>
         <strong id="time-label">00:35</strong>
       </div>
+      <button class="settings-btn" id="open-settings-button" type="button">Настройки</button>
     </header>
 
     <section class="play-area" id="play-area">
@@ -47,6 +206,12 @@ app.innerHTML = `
 
 const $ = <T extends HTMLElement>(selector: string) =>
   app.querySelector<T>(selector)!;
+
+const startScreen = $("#start-screen");
+const gameScreen = $("#game-screen");
+const settingsForm = $("#settings-form") as HTMLFormElement;
+const settingsError = $("#settings-error");
+const openSettingsButton = $("#open-settings-button") as HTMLButtonElement;
 const restartButton = $("#restart-button") as HTMLButtonElement;
 const chainScroll = $("#chain-scroll");
 const chainStage = $("#chain-stage");
@@ -54,9 +219,99 @@ const chain = $("#chain");
 const monkeyWrap = $("#monkey-wrap");
 const banana = $("#flying-banana") as HTMLImageElement;
 
+let currentSettings = loadSettings();
+let engine: GameEngine | null = null;
+let unsubscribe: (() => void) | null = null;
+let latestState: GameSnapshot | null = null;
+
 let renderedHistoryCount = -1;
 let renderedStatus: GameSnapshot["status"] | null = null;
 let renderedEqKey = "";
+
+function fillForm(settings: SavedSettings): void {
+  (settingsForm.elements.namedItem("steps") as HTMLInputElement).value = String(
+    settings.steps,
+  );
+  (
+    settingsForm.elements.namedItem("durationSeconds") as HTMLInputElement
+  ).value = String(settings.durationSeconds);
+  (settingsForm.elements.namedItem("minNumber") as HTMLInputElement).value =
+    String(settings.minNumber);
+  (settingsForm.elements.namedItem("maxNumber") as HTMLInputElement).value =
+    String(settings.maxNumber);
+  (settingsForm.elements.namedItem("opPlus") as HTMLInputElement).checked =
+    settings.operators.includes("+");
+  (settingsForm.elements.namedItem("opMinus") as HTMLInputElement).checked =
+    settings.operators.includes("-");
+  (
+    settingsForm.elements.namedItem("excludeOperandAnswers") as HTMLInputElement
+  ).checked = settings.excludeOperandAnswers;
+}
+
+function readForm(): SavedSettings | string {
+  const steps = clampInt(
+    Number(
+      (settingsForm.elements.namedItem("steps") as HTMLInputElement).value,
+    ),
+    1,
+    50,
+    DEFAULT_SETTINGS.steps,
+  );
+  const durationSeconds = clampInt(
+    Number(
+      (settingsForm.elements.namedItem("durationSeconds") as HTMLInputElement)
+        .value,
+    ),
+    5,
+    600,
+    DEFAULT_SETTINGS.durationSeconds,
+  );
+  const minNumber = clampInt(
+    Number(
+      (settingsForm.elements.namedItem("minNumber") as HTMLInputElement).value,
+    ),
+    1,
+    50,
+    DEFAULT_SETTINGS.minNumber,
+  );
+  const maxNumber = clampInt(
+    Number(
+      (settingsForm.elements.namedItem("maxNumber") as HTMLInputElement).value,
+    ),
+    2,
+    200,
+    DEFAULT_SETTINGS.maxNumber,
+  );
+  const operators: Operator[] = [];
+  if ((settingsForm.elements.namedItem("opPlus") as HTMLInputElement).checked) {
+    operators.push("+");
+  }
+  if (
+    (settingsForm.elements.namedItem("opMinus") as HTMLInputElement).checked
+  ) {
+    operators.push("-");
+  }
+  const excludeOperandAnswers = (
+    settingsForm.elements.namedItem("excludeOperandAnswers") as HTMLInputElement
+  ).checked;
+
+  if (!operators.length) return "Выбери хотя бы одну операцию (+ или -).";
+  if (maxNumber < minNumber * 2) {
+    return "maxNumber должен быть не меньше minNumber * 2.";
+  }
+  if (operators.length === 1 && maxNumber < (steps + 1) * minNumber) {
+    return "Для одной операции maxNumber слишком мал для такого числа шагов.";
+  }
+
+  return {
+    steps,
+    durationSeconds,
+    maxNumber,
+    minNumber,
+    operators,
+    excludeOperandAnswers,
+  };
+}
 
 function eqKey(
   eq: { left: number; operator: string; right: number } | null,
@@ -68,13 +323,8 @@ function formatTime(seconds: number): string {
   return `00:${String(Math.ceil(seconds)).padStart(2, "0")}`;
 }
 
-/**
- * Координаты внутри .chain-stage:
- * - для чётного примера (2-й, 4-й, 6-й -> 1-based even) банан слева от элемента
- * - для нечётного примера (1-й, 3-й, 5-й -> 1-based odd) банан справа от элемента
- * - при won — к обезьянке
- */
 function placeBanana(animate: boolean): void {
+  if (!latestState) return;
   const stageRect = chainStage.getBoundingClientRect();
   const bananaSize = banana.offsetWidth || 92;
   const gap = 14;
@@ -85,7 +335,6 @@ function placeBanana(animate: boolean): void {
 
   if (latestState.status === "won") {
     const mRect = monkeyWrap.getBoundingClientRect();
-    // Слева снизу от спрайта, примерно на уровне рук (подстрой коэффициенты под свой PNG)
     targetX = mRect.left - stageRect.left - bananaSize * 0.1;
     targetY = mRect.top - stageRect.top + mRect.height * 0.7 - bananaSize * 0.5;
     angle = -28;
@@ -94,7 +343,7 @@ function placeBanana(animate: boolean): void {
     const lastRow = rows[rows.length - 1];
     if (lastRow) {
       const rRect = lastRow.getBoundingClientRect();
-      const humanNumber = rows.length; // 1-based: 1, 2, 3...
+      const humanNumber = rows.length;
       const isEven = humanNumber % 2 === 0;
 
       targetX = isEven
@@ -105,14 +354,67 @@ function placeBanana(animate: boolean): void {
     }
   }
 
-  if (!animate) banana.classList.add("instant");
+  const fromRect = banana.getBoundingClientRect();
+  const fromX = fromRect.left - stageRect.left;
+  const fromY = fromRect.top - stageRect.top;
+
   banana.style.setProperty("--banana-x", `${targetX}px`);
   banana.style.setProperty("--banana-y", `${targetY}px`);
   banana.style.setProperty("--banana-rot", `${angle}deg`);
-  if (!animate) {
+
+  if (!animate || latestState.status !== "won") {
+    if (!animate) banana.classList.add("instant");
     void banana.offsetHeight;
-    banana.classList.remove("instant");
+    if (!animate) banana.classList.remove("instant");
+    return;
   }
+
+  // При победе летим явным WAAPI-перелётом от текущей точки до обезьянки
+  banana.getAnimations().forEach((a) => a.cancel());
+  const flight = banana.animate(
+    [
+      {
+        transform: `translate3d(${fromX}px, ${fromY}px, 0) rotate(${angle}deg)`,
+      },
+      {
+        transform: `translate3d(${targetX}px, ${targetY}px, 0) rotate(${angle}deg)`,
+      },
+    ],
+    {
+      duration: 550,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      fill: "none",
+    },
+  );
+
+  flight.onfinish = () => {
+    const timing: KeyframeAnimationOptions = {
+      duration: 450,
+      iterations: Infinity,
+      direction: "alternate",
+      easing: "ease-in-out",
+    };
+
+    banana.animate(
+      [
+        {
+          transform: `translate3d(${targetX}px, ${targetY}px, 0) rotate(${angle}deg)`,
+        },
+        {
+          transform: `translate3d(${targetX}px, ${targetY - 12}px, 0) rotate(${angle + 10}deg)`,
+        },
+      ],
+      timing,
+    );
+
+    monkeyWrap.animate(
+      [
+        { transform: "translateY(0) rotate(0deg)" },
+        { transform: "translateY(-10px) rotate(3deg)" },
+      ],
+      timing,
+    );
+  };
 }
 
 function scrollToBottom(): void {
@@ -146,12 +448,12 @@ function createEquationRow(
     input.autocapitalize = "none";
     input.spellcheck = false;
     input.placeholder = "?";
-    input.disabled = latestState.status !== "playing";
+    input.disabled = latestState?.status !== "playing";
 
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      if (latestState.status !== "playing") return;
+      if (!engine || latestState?.status !== "playing") return;
 
       const correct = engine.submit(input.value);
       if (correct) {
@@ -198,7 +500,6 @@ function syncChain(
       );
     }
   } else {
-    // Превращаем прошлую активную строку в решённую без пересоздания всей цепочки
     if (state.history.length > renderedHistoryCount) {
       for (let i = renderedHistoryCount; i < state.history.length; i++) {
         const solvedItem = state.history[i];
@@ -206,15 +507,15 @@ function syncChain(
           ".equation-row.active",
         );
         if (existingActive) {
-          const solvedRow = createEquationRow(solvedItem, i, false, false);
-          existingActive.replaceWith(solvedRow);
+          existingActive.replaceWith(
+            createEquationRow(solvedItem, i, false, false),
+          );
         } else {
           chain.appendChild(createEquationRow(solvedItem, i, false, false));
         }
       }
     }
 
-    // Обновляем или добавляем активный пример
     const existingActive = chain.querySelector<HTMLElement>(
       ".equation-row.active",
     );
@@ -253,7 +554,6 @@ function syncChain(
     fullReset || state.history.length > 0 || prevStatus !== state.status;
   requestAnimationFrame(() => {
     scrollToBottom();
-    // Стартовую позицию ставим без анимации, перелёт при ответе/победе — с анимацией
     const shouldAnimate = !fullReset && changedStep && state.status !== "idle";
     placeBanana(shouldAnimate);
   });
@@ -271,8 +571,16 @@ function render(state: GameSnapshot): void {
     "urgent",
     state.remainingSeconds <= 10 && state.status === "playing",
   );
-  $("#play-area").classList.toggle("won", state.status === "won");
-  $("#play-area").classList.toggle("lost", state.status === "lost");
+
+  const playArea = $("#play-area");
+  playArea.classList.toggle("won", state.status === "won");
+  playArea.classList.toggle("lost", state.status === "lost");
+
+  if (state.status !== "won") {
+    playArea.classList.remove("banana-landed");
+    banana.getAnimations().forEach((a) => a.cancel());
+    monkeyWrap.getAnimations().forEach((a) => a.cancel());
+  }
 
   syncChain(state, prevStatus);
 
@@ -306,12 +614,90 @@ function render(state: GameSnapshot): void {
   }
 }
 
+function startGameWithSettings(
+  settings: SavedSettings,
+  autoStart: boolean,
+): void {
+  clearBananaJumpState();
+
+  if (unsubscribe) {
+    unsubscribe();
+    unsubscribe = null;
+  }
+  if (engine) {
+    engine.destroy();
+    engine = null;
+  }
+
+  renderedHistoryCount = -1;
+  renderedStatus = null;
+  renderedEqKey = "";
+
+  engine = new GameEngine({
+    steps: settings.steps,
+    durationSeconds: settings.durationSeconds,
+    maxNumber: settings.maxNumber,
+    minNumber: settings.minNumber,
+    operators: settings.operators,
+    excludeOperandAnswers: settings.excludeOperandAnswers,
+  });
+
+  unsubscribe = engine.subscribe(render);
+
+  startScreen.hidden = true;
+  gameScreen.hidden = false;
+
+  if (autoStart) {
+    engine.start();
+  }
+}
+
+fillForm(currentSettings);
+
+settingsForm.addEventListener("change", () => {
+  const result = readForm();
+  if (typeof result === "string") {
+    settingsError.textContent = result;
+    settingsError.hidden = false;
+    return;
+  }
+  settingsError.hidden = true;
+  currentSettings = result;
+  saveSettings(currentSettings);
+});
+
+settingsForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const result = readForm();
+  if (typeof result === "string") {
+    settingsError.textContent = result;
+    settingsError.hidden = false;
+    return;
+  }
+  settingsError.hidden = true;
+  currentSettings = result;
+  saveSettings(currentSettings);
+  startGameWithSettings(currentSettings, true);
+});
+
+openSettingsButton.addEventListener("click", () => {
+  if (engine) {
+    engine.destroy();
+    engine = null;
+  }
+  fillForm(currentSettings);
+  gameScreen.hidden = true;
+  startScreen.hidden = false;
+});
+
 window.addEventListener("resize", () => placeBanana(false));
 
 restartButton.addEventListener("click", () => {
+  if (!engine) {
+    startGameWithSettings(currentSettings, true);
+    return;
+  }
   renderedHistoryCount = -1;
   renderedEqKey = "";
   engine.start();
 });
-
-engine.subscribe(render);

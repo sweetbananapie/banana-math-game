@@ -14,6 +14,8 @@ export interface GameConfig {
   operators: Operator[];
   /** Timer update interval in milliseconds. */
   tickMs: number;
+  /** Exclude answers that match either operand (by value or word). */
+  excludeOperandAnswers: boolean;
 }
 
 export interface Equation {
@@ -41,6 +43,7 @@ const DEFAULT_CONFIG: GameConfig = {
   minNumber: 1,
   operators: ["+", "-"],
   tickMs: 100,
+  excludeOperandAnswers: true,
 };
 
 export class GameEngine {
@@ -182,8 +185,6 @@ export class GameEngine {
     remainingAfterThis: number,
   ): number {
     const { minNumber, maxNumber, operators } = this.config;
-    // With a single allowed operation, reserve enough room for all remaining rounds.
-    // With both + and -, the next step can always move away from either boundary.
     const reserve = operators.length === 1 ? remainingAfterThis * minNumber : 0;
     return operator === "+"
       ? maxNumber - left - reserve
@@ -198,6 +199,15 @@ export class GameEngine {
     );
   }
 
+  private isValidAnswer(left: number, right: number, answer: number): boolean {
+    if (!this.config.excludeOperandAnswers) return true;
+    if (answer === left || answer === right) return false;
+    const answerWord = numberToWords(answer);
+    return (
+      answerWord !== numberToWords(left) && answerWord !== numberToWords(right)
+    );
+  }
+
   private createEquation(left: number, remainingAfterThis: number): Equation {
     const { minNumber, maxNumber, operators } = this.config;
     if (left < minNumber || left > maxNumber) {
@@ -206,34 +216,36 @@ export class GameEngine {
       );
     }
 
-    const validOperators = operators.filter(
-      (operator) =>
-        this.maxRightFor(left, operator, remainingAfterThis) >= minNumber,
-    );
-    if (!validOperators.length) {
+    const candidates: Equation[] = [];
+    for (const operator of operators) {
+      const maxRight = this.maxRightFor(left, operator, remainingAfterThis);
+      if (maxRight < minNumber) continue;
+
+      for (let right = minNumber; right <= maxRight; right++) {
+        const answer = operator === "+" ? left + right : left - right;
+        if (
+          left > maxNumber ||
+          right > maxNumber ||
+          answer > maxNumber ||
+          answer < minNumber
+        ) {
+          continue;
+        }
+        candidates.push({ left, operator, right, answer });
+      }
+    }
+
+    if (!candidates.length) {
       throw new Error(
         `Невозможно сгенерировать пример для ${left}; проверьте maxNumber/minNumber/operators`,
       );
     }
 
-    const operator = validOperators[randomInt(0, validOperators.length - 1)];
-    const right = randomInt(
-      minNumber,
-      this.maxRightFor(left, operator, remainingAfterThis),
+    const filtered = candidates.filter((eq) =>
+      this.isValidAnswer(eq.left, eq.right, eq.answer),
     );
-    const answer = operator === "+" ? left + right : left - right;
-
-    if (
-      left > maxNumber ||
-      right > maxNumber ||
-      answer > maxNumber ||
-      answer < minNumber
-    ) {
-      throw new Error(
-        "Generator invariant violated: value is outside configured range",
-      );
-    }
-    return { left, operator, right, answer };
+    const pool = filtered.length ? filtered : candidates;
+    return pool[randomInt(0, pool.length - 1)];
   }
 
   private tick(): void {
