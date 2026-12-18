@@ -148,7 +148,8 @@ input {
   flex: 1;
   min-height: 0;
   width: 100%;
-  overflow-y: scroll;
+  overflow-y: scroll; /* не мигает при появлении/исчезновении скролла */
+  scrollbar-gutter: stable;
 }
 
 /* Внутренняя сцена: min-height 100%, примеры сверху, обезьянка прижата к низу */
@@ -258,10 +259,8 @@ input {
   left: 0;
   width: 92px;
   height: 92px;
-  object-fit: contain;
   pointer-events: none;
   z-index: 40;
-  filter: drop-shadow(0 6px 4px #0003);
   --banana-x: 0px;
   --banana-y: 0px;
   --banana-rot: -18deg;
@@ -275,18 +274,24 @@ input {
   transition: none;
 }
 
-.play-area.won .flying-banana {
-  animation: banana-bounce 0.45s infinite alternate;
+.flying-banana img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 6px 4px #0003);
 }
 
-@keyframes banana-bounce {
+.play-area.won .flying-banana img {
+  animation: banana-img-bounce 0.45s infinite alternate;
+}
+
+@keyframes banana-img-bounce {
   from {
-    transform: translate3d(var(--banana-x), var(--banana-y), 0)
-      rotate(var(--banana-rot));
+    transform: translateY(0) rotate(0deg);
   }
   to {
-    transform: translate3d(var(--banana-x), calc(var(--banana-y) - 10px), 0)
-      rotate(calc(var(--banana-rot) + 3deg));
+    transform: translateY(-10px) rotate(3deg);
   }
 }
 

@@ -87,7 +87,7 @@ function placeBanana(animate: boolean): void {
     const mRect = monkeyWrap.getBoundingClientRect();
     // Слева снизу от спрайта, примерно на уровне рук (подстрой коэффициенты под свой PNG)
     targetX = mRect.left - stageRect.left - bananaSize * 0.1;
-    targetY = mRect.top - stageRect.top + mRect.height * 0.8 - bananaSize * 0.5;
+    targetY = mRect.top - stageRect.top + mRect.height * 0.7 - bananaSize * 0.5;
     angle = -28;
   } else {
     const rows = chain.querySelectorAll<HTMLElement>(".equation-row");
