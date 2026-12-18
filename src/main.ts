@@ -8,6 +8,48 @@ import "./style.css";
 
 const STORAGE_KEY = "banana_math_settings_v1";
 
+type MascotId = "monkey" | "cat" | "dog";
+
+interface MascotTheme {
+  animalFile: string;
+  animalAlt: string;
+  animalName: string;
+  treatFile: string;
+  treatAlt: string;
+  treatName: string;
+  landingOffset: { x: number; y: number };
+}
+
+const MASCOT_THEMES: Record<MascotId, MascotTheme> = {
+  monkey: {
+    animalFile: "monkey-reference.png",
+    animalAlt: "A happy monkey",
+    animalName: "monkey",
+    treatFile: "banana-bunch.png",
+    treatAlt: "Banana bunch",
+    treatName: "banana",
+    landingOffset: { x: 43, y: 90 },
+  },
+  cat: {
+    animalFile: "cat.png",
+    animalAlt: "A happy cat",
+    animalName: "cat",
+    treatFile: "fish.png",
+    treatAlt: "A fish",
+    treatName: "fish",
+    landingOffset: { x: 63, y: 110 },
+  },
+  dog: {
+    animalFile: "dog.png",
+    animalAlt: "A happy dog",
+    animalName: "dog",
+    treatFile: "bone.png",
+    treatAlt: "A bone",
+    treatName: "bone",
+    landingOffset: { x: 44, y: 120 },
+  },
+};
+
 interface SavedSettings {
   steps: number;
   durationSeconds: number;
@@ -15,6 +57,7 @@ interface SavedSettings {
   minNumber: number;
   operators: Operator[];
   excludeOperandAnswers: boolean;
+  mascot: MascotId;
 }
 
 let bananaJumpTimer: number | null = null;
@@ -62,6 +105,7 @@ const DEFAULT_SETTINGS: SavedSettings = {
   minNumber: 1,
   operators: ["+", "-"],
   excludeOperandAnswers: true,
+  mascot: "monkey",
 };
 
 function clampInt(
@@ -96,6 +140,10 @@ function loadSettings(): SavedSettings {
           (op): op is Operator => op === "+" || op === "-",
         )
       : DEFAULT_SETTINGS.operators;
+    const mascot =
+      parsed.mascot === "cat" || parsed.mascot === "dog"
+        ? parsed.mascot
+        : DEFAULT_SETTINGS.mascot;
 
     return {
       steps: clampInt(parsed.steps, 1, 50, DEFAULT_SETTINGS.steps),
@@ -112,6 +160,7 @@ function loadSettings(): SavedSettings {
         typeof parsed.excludeOperandAnswers === "boolean"
           ? parsed.excludeOperandAnswers
           : DEFAULT_SETTINGS.excludeOperandAnswers,
+      mascot,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -131,12 +180,25 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `
   <section class="start-screen" id="start-screen">
     <div class="start-card">
-      <div class="start-mascots" aria-hidden="true">
-        <img class="start-monkey" src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="" />
-        <img class="start-banana" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="" />
+      <div class="victory-preview play-area won" id="victory-preview" aria-label="Victory preview">
+        <div class="chain-stage preview-stage" id="preview-stage">
+          <div class="monkey-wrap animal-wrap" id="preview-animal-wrap">
+            <img id="preview-animal" src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="A happy monkey" />
+          </div>
+          <img class="flying-banana instant" id="preview-treat" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="Banana bunch" />
+        </div>
+        <div class="finish-message">YUMMY!</div>
       </div>
       <h1 class="start-title">Round Settings</h1>
       <form class="start-form" id="settings-form">
+        <label class="field">
+          <span>Animal + treat</span>
+          <select name="mascot">
+            <option value="monkey">Monkey + banana</option>
+            <option value="cat">Cat + fish</option>
+            <option value="dog">Dog + bone</option>
+          </select>
+        </label>
         <label class="field">
           <span>Steps</span>
           <input name="steps" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="50" required />
@@ -194,9 +256,9 @@ app.innerHTML = `
         <div class="chain-stage" id="chain-stage">
           <div class="chain" id="chain" aria-label="Math examples"></div>
           <div class="monkey-wrap" id="monkey-wrap">
-            <img src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="A happy monkey" />
+            <img id="game-animal" src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="A happy monkey" />
           </div>
-          <img class="flying-banana" id="flying-banana" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="" />
+          <img class="flying-banana" id="flying-banana" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="Banana bunch" />
         </div>
       </div>
       <div class="finish-message" id="finish-message" aria-live="polite"></div>
@@ -223,6 +285,9 @@ const chainStage = $("#chain-stage");
 const chain = $("#chain");
 const monkeyWrap = $("#monkey-wrap");
 const banana = $("#flying-banana") as HTMLImageElement;
+const previewStage = $("#preview-stage");
+const previewAnimalWrap = $("#preview-animal-wrap");
+const previewTreat = $("#preview-treat") as HTMLImageElement;
 
 settingsForm
   .querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')
@@ -249,7 +314,33 @@ let renderedHistoryCount = -1;
 let renderedStatus: GameSnapshot["status"] | null = null;
 let renderedEqKey = "";
 
+function selectedMascot(): MascotId {
+  const value = (settingsForm.elements.namedItem("mascot") as HTMLSelectElement)
+    .value;
+  return value === "cat" || value === "dog" ? value : "monkey";
+}
+
+function applyMascot(mascot: MascotId): void {
+  const theme = MASCOT_THEMES[mascot];
+  const assetUrl = (file: string) =>
+    `${import.meta.env.BASE_URL}assets/${file}`;
+  const animalUrl = assetUrl(theme.animalFile);
+  const treatUrl = assetUrl(theme.treatFile);
+
+  $("#game-animal").setAttribute("src", animalUrl);
+  $("#game-animal").setAttribute("alt", theme.animalAlt);
+  banana.src = treatUrl;
+  banana.alt = theme.treatAlt;
+  $("#preview-animal").setAttribute("src", animalUrl);
+  $("#preview-animal").setAttribute("alt", theme.animalAlt);
+  previewTreat.src = treatUrl;
+  previewTreat.alt = theme.treatAlt;
+  placePreviewTreat(theme);
+}
+
 function fillForm(settings: SavedSettings): void {
+  (settingsForm.elements.namedItem("mascot") as HTMLSelectElement).value =
+    settings.mascot;
   (settingsForm.elements.namedItem("steps") as HTMLInputElement).value = String(
     settings.steps,
   );
@@ -315,6 +406,7 @@ function readForm(): SavedSettings | string {
   const excludeOperandAnswers = (
     settingsForm.elements.namedItem("excludeOperandAnswers") as HTMLInputElement
   ).checked;
+  const mascot = selectedMascot();
 
   if (!operators.length) return "Select at least one operation (+ or -).";
   // if (maxNumber < minNumber * 2) {
@@ -331,6 +423,7 @@ function readForm(): SavedSettings | string {
     minNumber,
     operators,
     excludeOperandAnswers,
+    mascot,
   };
 }
 
@@ -349,6 +442,7 @@ function placeBanana(animate: boolean): void {
   const stageRect = chainStage.getBoundingClientRect();
   const bananaSize = banana.offsetWidth || 92;
   const gap = 14;
+  const theme = MASCOT_THEMES[currentSettings.mascot];
 
   let targetX = stageRect.width / 2 - bananaSize / 2;
   let targetY = stageRect.height - bananaSize - 16;
@@ -356,8 +450,8 @@ function placeBanana(animate: boolean): void {
 
   if (latestState.status === "won") {
     const mRect = monkeyWrap.getBoundingClientRect();
-    targetX = mRect.left - stageRect.left - bananaSize * 0.1;
-    targetY = mRect.top - stageRect.top + mRect.height * 0.7 - bananaSize * 0.5;
+    targetX = mRect.left - stageRect.left + theme.landingOffset.x;
+    targetY = mRect.top - stageRect.top + theme.landingOffset.y;
     angle = -28;
   } else {
     const rows = chain.querySelectorAll<HTMLElement>(".equation-row");
@@ -435,6 +529,23 @@ function placeBanana(animate: boolean): void {
       timing,
     );
   };
+}
+
+function placePreviewTreat(theme: MascotTheme): void {
+  const stageRect = previewStage.getBoundingClientRect();
+  const animalRect = previewAnimalWrap.getBoundingClientRect();
+  previewTreat.classList.add("instant");
+  previewTreat.style.setProperty(
+    "--banana-x",
+    `${animalRect.left - stageRect.left + theme.landingOffset.x}px`,
+  );
+  previewTreat.style.setProperty(
+    "--banana-y",
+    `${animalRect.top - stageRect.top + theme.landingOffset.y}px`,
+  );
+  previewTreat.style.setProperty("--banana-rot", "0deg");
+  void previewTreat.offsetHeight;
+  previewTreat.classList.remove("instant");
 }
 
 function scrollToBottom(): void {
@@ -617,13 +728,14 @@ function render(state: GameSnapshot): void {
         : "TRY AGAIN";
 
   const hint = $("#hint");
+  const theme = MASCOT_THEMES[currentSettings.mascot];
   if (state.status === "won") {
     $("#finish-message").textContent = "YUMMY!";
-    hint.textContent = "The monkey got its banana!";
+    hint.textContent = `The ${theme.animalName} got its ${theme.treatName}!`;
     hint.className = "hint correct";
   } else if (state.status === "lost") {
     $("#finish-message").textContent = "TRY AGAIN";
-    hint.textContent = "The monkey is still waiting for its banana.";
+    hint.textContent = `The ${theme.animalName} is still waiting for its ${theme.treatName}.`;
     hint.className = "hint wrong";
   } else if (state.feedback === "wrong") {
     hint.textContent = "Not quite. Try again!";
@@ -664,6 +776,8 @@ function startGameWithSettings(
     operators: settings.operators,
     excludeOperandAnswers: settings.excludeOperandAnswers,
   });
+  currentSettings = settings;
+  applyMascot(settings.mascot);
 
   unsubscribe = engine.subscribe(render);
 
@@ -676,8 +790,10 @@ function startGameWithSettings(
 }
 
 fillForm(currentSettings);
+applyMascot(currentSettings.mascot);
 
 settingsForm.addEventListener("change", () => {
+  applyMascot(selectedMascot());
   const result = readForm();
   if (typeof result === "string") {
     settingsError.textContent = result;
@@ -713,7 +829,10 @@ openSettingsButton.addEventListener("click", () => {
   startScreen.hidden = false;
 });
 
-window.addEventListener("resize", () => placeBanana(false));
+window.addEventListener("resize", () => {
+  placeBanana(false);
+  placePreviewTreat(MASCOT_THEMES[selectedMascot()]);
+});
 
 restartButton.addEventListener("click", () => {
   if (!engine) {
