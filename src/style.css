@@ -1,0 +1,386 @@
+@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap");
+
+:root {
+  font-family: "Nunito", "Trebuchet MS", sans-serif;
+  color: #17130e;
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --yellow: #ffe500;
+  --ink: #17130e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background-color: #fff;
+  background-image: radial-gradient(#e9e9e9 0.8px, transparent 0.8px);
+  background-size: 12px 12px;
+  background-attachment: fixed;
+  background-position: 0 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.game {
+  width: min(100% - 32px, 1040px);
+  height: 100%;
+  margin: 0 auto;
+  padding: 18px 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hud {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: none;
+}
+
+.progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.progress-caption {
+  font-size: 15px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.progress-track {
+  height: 11px;
+  flex: 1;
+  background: #eee;
+  border-radius: 30px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0;
+  height: 100%;
+  background: var(--yellow);
+  border-radius: inherit;
+  transition: width 0.35s ease;
+}
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 84px;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.timer-clock {
+  width: 17px;
+  height: 17px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  position: relative;
+}
+
+.timer-clock:before {
+  content: "";
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  background: currentColor;
+  left: 5px;
+  top: 1px;
+}
+
+.timer-clock:after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 2px;
+  background: currentColor;
+  left: 5px;
+  top: 6px;
+  transform: rotate(25deg);
+  transform-origin: left;
+}
+
+.timer.urgent {
+  color: #d44830;
+  animation: pulse 0.7s infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+.play-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Скролл-контейнер: по умолчанию в самом низу */
+.chain-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: scroll;
+}
+
+/* Внутренняя сцена: min-height 100%, примеры сверху, обезьянка прижата к низу */
+.chain-stage {
+  position: relative;
+  min-height: 100%;
+  width: 100%;
+  padding: 16px 24px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.chain {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px; /* фиксированный воздух между примерами */
+}
+
+.equation-row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.equation-row.is-new {
+  animation: appear 0.22s ease both;
+}
+
+/* Нечётные по счёту (1-й, 3-й, 5-й -> index 0, 2, 4) — слева */
+.equation-row.is-odd {
+  align-self: flex-start;
+}
+
+/* Чётные по счёту (2-й, 4-й, 6-й -> index 1, 3, 5) — справа */
+.equation-row.is-even {
+  align-self: flex-end;
+}
+
+.equation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-radius: 15px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #e4cf00;
+}
+
+.inline-answer-input {
+  width: 60px;
+  min-width: 120px;
+  height: 42px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 800;
+  outline: none;
+  border-radius: 0;
+}
+.inline-answer-input::placeholder {
+  color: #000;
+}
+
+.inline-answer-input:focus {
+  /* box-shadow: 0 0 0 3px #17130e26; */
+}
+
+.inline-answer-input:disabled {
+  background: transparent;
+  opacity: 0.7;
+}
+
+/* Обезьянка в том же контейнере, прижата к низу, фиксированный размер */
+.monkey-wrap {
+  width: 180px;
+  height: 180px;
+  margin-top: auto;
+  align-self: center;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.monkey-wrap img {
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 2px #0001);
+}
+
+/* Один крупный банан поверх всей сцены */
+.flying-banana {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 40;
+  filter: drop-shadow(0 6px 4px #0003);
+  --banana-x: 0px;
+  --banana-y: 0px;
+  --banana-rot: -18deg;
+  transform: translate3d(var(--banana-x), var(--banana-y), 0)
+    rotate(var(--banana-rot));
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.flying-banana.instant {
+  transition: none;
+}
+
+.play-area.won .flying-banana {
+  animation: banana-bounce 0.45s infinite alternate;
+}
+
+@keyframes banana-bounce {
+  from {
+    transform: translate3d(var(--banana-x), var(--banana-y), 0)
+      rotate(var(--banana-rot));
+  }
+  to {
+    transform: translate3d(var(--banana-x), calc(var(--banana-y) - 10px), 0)
+      rotate(calc(var(--banana-rot) + 3deg));
+  }
+}
+
+.finish-message {
+  display: none;
+  position: absolute;
+  right: 16px;
+  top: 12px;
+  z-index: 50;
+  padding: 10px 20px;
+  background: var(--yellow);
+  border-radius: 14px;
+  font-size: 30px;
+  font-weight: 900;
+  transform: rotate(-5deg);
+}
+
+.play-area.won .finish-message,
+.play-area.lost .finish-message {
+  display: block;
+}
+
+.play-area.won .monkey-wrap {
+  animation: bounce 0.45s infinite alternate;
+}
+
+.play-area.lost .monkey-wrap {
+  filter: grayscale(0.45);
+}
+
+.footer-bar {
+  flex: none;
+  text-align: center;
+  min-height: 24px;
+}
+
+.hint {
+  min-height: 22px;
+  margin: 0;
+  color: #777;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.hint.correct {
+  color: #44834b;
+}
+
+.hint.wrong {
+  color: #c04b37;
+}
+
+.start-button {
+  display: none;
+  height: 44px;
+  min-width: 140px;
+  margin-top: 8px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.start-button.visible {
+  display: inline-block;
+}
+
+@keyframes bounce {
+  to {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
