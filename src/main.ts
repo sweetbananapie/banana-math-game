@@ -132,8 +132,8 @@ app.innerHTML = `
   <section class="start-screen" id="start-screen">
     <div class="start-card">
       <div class="start-mascots" aria-hidden="true">
-        <img class="start-monkey" src="/assets/monkey-reference.png" alt="" />
-        <img class="start-banana" src="/assets/banana-bunch.png" alt="" />
+        <img class="start-monkey" src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="" />
+        <img class="start-banana" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="" />
       </div>
       <h1 class="start-title">Round Settings</h1>
       <form class="start-form" id="settings-form">
@@ -194,9 +194,9 @@ app.innerHTML = `
         <div class="chain-stage" id="chain-stage">
           <div class="chain" id="chain" aria-label="Math examples"></div>
           <div class="monkey-wrap" id="monkey-wrap">
-            <img src="/assets/monkey-reference.png" alt="A happy monkey" />
+            <img src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="A happy monkey" />
           </div>
-          <img class="flying-banana" id="flying-banana" src="/assets/banana-bunch.png" alt="" />
+          <img class="flying-banana" id="flying-banana" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="" />
         </div>
       </div>
       <div class="finish-message" id="finish-message" aria-live="polite"></div>
