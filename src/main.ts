@@ -47,7 +47,6 @@ function scheduleBananaJumpAfterFlight(): void {
   };
 
   banana.addEventListener("transitionend", onTransitionEnd);
-  // Фолбэк, если координаты совпали и transitionend не сработает
   bananaJumpTimer = window.setTimeout(() => {
     cleanup();
     if (latestState?.status === "won") {
@@ -136,37 +135,43 @@ app.innerHTML = `
         <img class="start-monkey" src="/assets/monkey-reference.png" alt="" />
         <img class="start-banana" src="/assets/banana-bunch.png" alt="" />
       </div>
-      <h1 class="start-title">Настройки раунда</h1>
+      <h1 class="start-title">Round Settings</h1>
       <form class="start-form" id="settings-form">
         <label class="field">
-          <span>Шагов (steps)</span>
+          <span>Steps</span>
           <input name="steps" type="number" min="1" max="50" required />
         </label>
         <label class="field">
-          <span>Время, сек (durationSeconds)</span>
+          <span>Time (sec)</span>
           <input name="durationSeconds" type="number" min="5" max="600" required />
         </label>
-        <label class="field">
-          <span>Мин. число (minNumber)</span>
-          <input name="minNumber" type="number" min="1" max="50" required />
+        <label class="field" >
+          <span>Min number</span>
+          <input name="minNumber" type="number" min="1" required />
         </label>
         <label class="field">
-          <span>Макс. число (maxNumber)</span>
-          <input name="maxNumber" type="number" min="2" max="200" required />
+          <span>Max number</span>
+          <input name="maxNumber" type="number" min="2" required />
         </label>
         <div class="field">
-          <span>Операции</span>
+          <span>Operations</span>
           <div class="ops-group">
-            <label><input type="checkbox" name="opPlus" value="+" /> +</label>
-            <label><input type="checkbox" name="opMinus" value="-" /> -</label>
+            <label class="check-option">
+              <input class="ui-checkbox" type="checkbox" name="opPlus" value="+" />
+              <span>+</span>
+            </label>
+            <label class="check-option">
+              <input class="ui-checkbox" type="checkbox" name="opMinus" value="-" />
+              <span>-</span>
+            </label>
           </div>
         </div>
         <label class="field field-toggle">
-          <span>Не показывать операнды в ответе</span>
-          <input name="excludeOperandAnswers" type="checkbox" />
+          <span>No matching numbers in the question and answer</span>
+          <input class="ui-checkbox" name="excludeOperandAnswers" type="checkbox" />
         </label>
         <p class="settings-error" id="settings-error" hidden></p>
-        <button class="start-button visible" type="submit">ИГРАТЬ</button>
+        <button class="start-button visible" type="submit">PLAY</button>
       </form>
     </div>
   </section>
@@ -181,7 +186,7 @@ app.innerHTML = `
         <span class="timer-clock" aria-hidden="true"></span>
         <strong id="time-label">00:35</strong>
       </div>
-      <button class="settings-btn" id="open-settings-button" type="button">Настройки</button>
+      <button class="settings-btn" id="open-settings-button" type="button">Settings</button>
     </header>
 
     <section class="play-area" id="play-area">
@@ -199,7 +204,7 @@ app.innerHTML = `
 
     <footer class="footer-bar">
       <p class="hint" id="hint">Write the number in English.</p>
-      <button class="start-button" id="restart-button" type="button">START</button>
+      <button class="start-button" id="restart-button" type="button" aria-hidden="true" tabindex="-1">START</button>
     </footer>
   </main>
 `;
@@ -295,12 +300,12 @@ function readForm(): SavedSettings | string {
     settingsForm.elements.namedItem("excludeOperandAnswers") as HTMLInputElement
   ).checked;
 
-  if (!operators.length) return "Выбери хотя бы одну операцию (+ или -).";
-  if (maxNumber < minNumber * 2) {
-    return "maxNumber должен быть не меньше minNumber * 2.";
-  }
+  if (!operators.length) return "Select at least one operation (+ or -).";
+  // if (maxNumber < minNumber * 2) {
+  //   return "Max number must be at least min number * 2.";
+  // }
   if (operators.length === 1 && maxNumber < (steps + 1) * minNumber) {
-    return "Для одной операции maxNumber слишком мал для такого числа шагов.";
+    return "For a single operation, max number is too small for this number of steps.";
   }
 
   return {
@@ -369,7 +374,6 @@ function placeBanana(animate: boolean): void {
     return;
   }
 
-  // При победе летим явным WAAPI-перелётом от текущей точки до обезьянки
   banana.getAnimations().forEach((a) => a.cancel());
   const flight = banana.animate(
     [
@@ -586,6 +590,9 @@ function render(state: GameSnapshot): void {
 
   const playing = state.status === "playing";
   restartButton.classList.toggle("visible", !playing);
+  restartButton.disabled = playing;
+  restartButton.setAttribute("aria-hidden", String(playing));
+  restartButton.tabIndex = playing ? -1 : 0;
   restartButton.textContent =
     state.status === "idle"
       ? "START"
