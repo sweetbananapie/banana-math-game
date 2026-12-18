@@ -9,6 +9,7 @@ import "./style.css";
 const STORAGE_KEY = "banana_math_settings_v1";
 
 type MascotId = "monkey" | "cat" | "dog";
+type TickingEffect = "basic" | "tonal";
 
 interface MascotTheme {
   animalFile: string;
@@ -58,6 +59,79 @@ interface SavedSettings {
   operators: Operator[];
   excludeOperandAnswers: boolean;
   mascot: MascotId;
+  tickingEffect: TickingEffect;
+}
+
+const SOUND_FILES = [
+  "settings-input-touch.wav",
+  "button-click-1.mp3",
+  "button-click-2.mp3",
+  "typing-fail-1.wav",
+  "typing-fail-2.wav",
+  "win.mp3",
+  "loss.wav",
+  "tick-tock-1.mp3",
+  "tick-tock-2.wav",
+  "tonal-tick-tock-1.wav",
+  "tonal-tick-tock-2.wav",
+] as const;
+type SoundFile = (typeof SOUND_FILES)[number];
+
+const sounds = new Map<SoundFile, HTMLAudioElement>();
+let soundsPreloaded = false;
+let mascotImagesPreloaded = false;
+let tickingTrack: SoundFile | null = null;
+const mascotImages: HTMLImageElement[] = [];
+
+function getSound(file: SoundFile): HTMLAudioElement {
+  let audio = sounds.get(file);
+  if (!audio) {
+    audio = new Audio(`${import.meta.env.BASE_URL}sounds/${file}`);
+    audio.preload = "auto";
+    sounds.set(file, audio);
+  }
+  return audio;
+}
+
+function preloadSounds(): void {
+  if (soundsPreloaded) return;
+  soundsPreloaded = true;
+  SOUND_FILES.forEach((file) => getSound(file).load());
+}
+
+function preloadMascotImages(): void {
+  if (mascotImagesPreloaded) return;
+  mascotImagesPreloaded = true;
+  Object.values(MASCOT_THEMES).forEach((theme) => {
+    [theme.animalFile, theme.treatFile].forEach((file) => {
+      const image = new Image();
+      image.src = `${import.meta.env.BASE_URL}assets/${file}`;
+      mascotImages.push(image);
+    });
+  });
+}
+
+function preloadSettingsAssets(): void {
+  preloadSounds();
+  preloadMascotImages();
+}
+
+function playSound(file: SoundFile): void {
+  const audio = getSound(file);
+  audio.pause();
+  audio.currentTime = 0;
+  void audio.play().catch((error: unknown) => {
+    console.warn(`Unable to play sound "${file}".`, error);
+  });
+}
+
+function stopTicking(): void {
+  if (tickingTrack) {
+    const audio = sounds.get(tickingTrack);
+    audio?.pause();
+    if (audio) audio.currentTime = 0;
+    tickingTrack = null;
+  }
 }
 
 let bananaJumpTimer: number | null = null;
@@ -106,6 +180,7 @@ const DEFAULT_SETTINGS: SavedSettings = {
   operators: ["+", "-"],
   excludeOperandAnswers: true,
   mascot: "monkey",
+  tickingEffect: "basic",
 };
 
 function clampInt(
@@ -144,6 +219,8 @@ function loadSettings(): SavedSettings {
       parsed.mascot === "cat" || parsed.mascot === "dog"
         ? parsed.mascot
         : DEFAULT_SETTINGS.mascot;
+    const tickingEffect: TickingEffect =
+      parsed.tickingEffect === "tonal" ? "tonal" : "basic";
 
     return {
       steps: clampInt(parsed.steps, 1, 50, DEFAULT_SETTINGS.steps),
@@ -161,6 +238,7 @@ function loadSettings(): SavedSettings {
           ? parsed.excludeOperandAnswers
           : DEFAULT_SETTINGS.excludeOperandAnswers,
       mascot,
+      tickingEffect,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -188,8 +266,16 @@ app.innerHTML = `
           <img class="flying-banana instant" id="preview-treat" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="Banana bunch" />
         </div>
       </div>
-      <h1 class="start-title">Round Settings</h1>
       <form class="start-form" id="settings-form">
+        <h2 class="sound-settings-title">Sound Settings</h2>
+        <label class="field">
+          <span>Ticking effect</span>
+          <select name="tickingEffect">
+            <option value="basic">Basic</option>
+            <option value="tonal">Tonal</option>
+          </select>
+        </label>
+        <h1 class="start-title">Round Settings</h1>
         <label class="field">
           <span>Animal + treat</span>
           <select name="mascot">
@@ -304,6 +390,16 @@ settingsForm
     });
   });
 
+settingsForm.addEventListener("focusin", (event) => {
+  if (
+    event.target instanceof HTMLSelectElement ||
+    (event.target instanceof HTMLInputElement &&
+      event.target.type !== "checkbox")
+  ) {
+    playSound("settings-input-touch.wav");
+  }
+});
+
 let currentSettings = loadSettings();
 let engine: GameEngine | null = null;
 let unsubscribe: (() => void) | null = null;
@@ -338,6 +434,8 @@ function applyMascot(mascot: MascotId): void {
 }
 
 function fillForm(settings: SavedSettings): void {
+  (settingsForm.elements.namedItem("tickingEffect") as HTMLSelectElement).value =
+    settings.tickingEffect;
   (settingsForm.elements.namedItem("mascot") as HTMLSelectElement).value =
     settings.mascot;
   (settingsForm.elements.namedItem("steps") as HTMLInputElement).value = String(
@@ -406,6 +504,11 @@ function readForm(): SavedSettings | string {
     settingsForm.elements.namedItem("excludeOperandAnswers") as HTMLInputElement
   ).checked;
   const mascot = selectedMascot();
+  const tickingEffect =
+    (settingsForm.elements.namedItem("tickingEffect") as HTMLSelectElement)
+      .value === "tonal"
+      ? "tonal"
+      : "basic";
 
   if (!operators.length) return "Select at least one operation (+ or -).";
   // if (maxNumber < minNumber * 2) {
@@ -423,6 +526,7 @@ function readForm(): SavedSettings | string {
     operators,
     excludeOperandAnswers,
     mascot,
+    tickingEffect,
   };
 }
 
@@ -579,16 +683,19 @@ function createEquationRow(
     input.spellcheck = false;
     input.placeholder = "?";
     input.disabled = latestState?.status !== "playing";
-
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
       if (!engine || latestState?.status !== "playing") return;
 
+      playSound("settings-input-touch.wav");
       const correct = engine.submit(input.value);
       if (correct) {
         input.value = "";
       } else {
+        playSound(
+          Math.random() < 0.5 ? "typing-fail-1.wav" : "typing-fail-2.wav",
+        );
         input.select();
       }
     });
@@ -692,6 +799,33 @@ function syncChain(
 function render(state: GameSnapshot): void {
   const prevStatus = renderedStatus;
   latestState = state;
+  if (state.status === "playing") {
+    const isUrgent = state.remainingSeconds < 3;
+    const nextTrack: SoundFile =
+      currentSettings.tickingEffect === "tonal"
+        ? isUrgent
+          ? "tonal-tick-tock-2.wav"
+          : "tonal-tick-tock-1.wav"
+        : isUrgent
+          ? "tick-tock-2.wav"
+          : "tick-tock-1.mp3";
+    if (tickingTrack !== nextTrack) {
+      stopTicking();
+      const audio = getSound(nextTrack);
+      audio.loop = true;
+      audio.currentTime = 0;
+      tickingTrack = nextTrack;
+      void audio.play().catch((error: unknown) => {
+        console.warn(`Unable to play sound "${nextTrack}".`, error);
+      });
+    }
+  } else {
+    stopTicking();
+  }
+  if (prevStatus !== state.status) {
+    if (state.status === "won") playSound("win.mp3");
+    if (state.status === "lost") playSound("loss.wav");
+  }
 
   $("#step-label").textContent =
     `${state.completedSteps} / ${state.totalSteps}`;
@@ -752,6 +886,7 @@ function startGameWithSettings(
   settings: SavedSettings,
   autoStart: boolean,
 ): void {
+  stopTicking();
   clearBananaJumpState();
 
   if (unsubscribe) {
@@ -790,8 +925,20 @@ function startGameWithSettings(
 
 fillForm(currentSettings);
 applyMascot(currentSettings.mascot);
+if (document.readyState === "complete") {
+  preloadSettingsAssets();
+} else {
+  window.addEventListener("load", preloadSettingsAssets, { once: true });
+}
 
-settingsForm.addEventListener("change", () => {
+settingsForm.addEventListener("change", (event) => {
+  if (
+    event.target instanceof HTMLSelectElement ||
+    (event.target instanceof HTMLInputElement &&
+      event.target.type === "checkbox")
+  ) {
+    playSound("settings-input-touch.wav");
+  }
   applyMascot(selectedMascot());
   const result = readForm();
   if (typeof result === "string") {
@@ -806,6 +953,9 @@ settingsForm.addEventListener("change", () => {
 
 settingsForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  playSound(
+    Math.random() < 0.5 ? "button-click-1.mp3" : "button-click-2.mp3",
+  );
   const result = readForm();
   if (typeof result === "string") {
     settingsError.textContent = result;
@@ -819,6 +969,8 @@ settingsForm.addEventListener("submit", (event) => {
 });
 
 openSettingsButton.addEventListener("click", () => {
+  playSound("settings-input-touch.wav");
+  stopTicking();
   if (engine) {
     engine.destroy();
     engine = null;
@@ -840,6 +992,9 @@ window.addEventListener("resize", () => {
 });
 
 restartButton.addEventListener("click", () => {
+  playSound(
+    Math.random() < 0.5 ? "button-click-1.mp3" : "button-click-2.mp3",
+  );
   if (!engine) {
     startGameWithSettings(currentSettings, true);
     return;
