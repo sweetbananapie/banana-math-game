@@ -5,6 +5,23 @@ import {
   type Operator,
   type AnswerFormat,
 } from "./game-engine";
+import bananaBunchUrl from "./assets/banana-bunch.png";
+import boneUrl from "./assets/bone.png";
+import catUrl from "./assets/cat.png";
+import dogUrl from "./assets/dog.png";
+import fishUrl from "./assets/fish.png";
+import monkeyUrl from "./assets/monkey-reference.png";
+import buttonClick1Url from "./assets/sounds/button-click-1.mp3";
+import buttonClick2Url from "./assets/sounds/button-click-2.mp3";
+import lossUrl from "./assets/sounds/loss.wav";
+import settingsInputTouchUrl from "./assets/sounds/settings-input-touch.wav";
+import tickTock1Url from "./assets/sounds/tick-tock-1.mp3";
+import tickTock2Url from "./assets/sounds/tick-tock-2.wav";
+import tonalTickTock1Url from "./assets/sounds/tonal-tick-tock-1.wav";
+import tonalTickTock2Url from "./assets/sounds/tonal-tick-tock-2.wav";
+import typingFail1Url from "./assets/sounds/typing-fail-1.wav";
+import typingFail2Url from "./assets/sounds/typing-fail-2.wav";
+import winUrl from "./assets/sounds/win.mp3";
 import "./style.css";
 
 const STORAGE_KEY = "banana_math_settings_v1";
@@ -14,10 +31,10 @@ type TickingEffect = "basic" | "tonal";
 type QuestionFormat = "words" | "digits";
 
 interface MascotTheme {
-  animalFile: string;
+  animalSrc: string;
   animalAlt: string;
   animalName: string;
-  treatFile: string;
+  treatSrc: string;
   treatAlt: string;
   treatName: string;
   landingOffset: { x: number; y: number };
@@ -25,28 +42,28 @@ interface MascotTheme {
 
 const MASCOT_THEMES: Record<MascotId, MascotTheme> = {
   monkey: {
-    animalFile: "monkey-reference.png",
+    animalSrc: monkeyUrl,
     animalAlt: "A happy monkey",
     animalName: "monkey",
-    treatFile: "banana-bunch.png",
+    treatSrc: bananaBunchUrl,
     treatAlt: "Banana bunch",
     treatName: "banana",
     landingOffset: { x: 43, y: 90 },
   },
   cat: {
-    animalFile: "cat.png",
+    animalSrc: catUrl,
     animalAlt: "A happy cat",
     animalName: "cat",
-    treatFile: "fish.png",
+    treatSrc: fishUrl,
     treatAlt: "A fish",
     treatName: "fish",
     landingOffset: { x: 63, y: 110 },
   },
   dog: {
-    animalFile: "dog.png",
+    animalSrc: dogUrl,
     animalAlt: "A happy dog",
     animalName: "dog",
-    treatFile: "bone.png",
+    treatSrc: boneUrl,
     treatAlt: "A bone",
     treatName: "bone",
     landingOffset: { x: 44, y: 120 },
@@ -80,6 +97,19 @@ const SOUND_FILES = [
   "tonal-tick-tock-2.wav",
 ] as const;
 type SoundFile = (typeof SOUND_FILES)[number];
+const SOUND_URLS: Record<SoundFile, string> = {
+  "settings-input-touch.wav": settingsInputTouchUrl,
+  "button-click-1.mp3": buttonClick1Url,
+  "button-click-2.mp3": buttonClick2Url,
+  "typing-fail-1.wav": typingFail1Url,
+  "typing-fail-2.wav": typingFail2Url,
+  "win.mp3": winUrl,
+  "loss.wav": lossUrl,
+  "tick-tock-1.mp3": tickTock1Url,
+  "tick-tock-2.wav": tickTock2Url,
+  "tonal-tick-tock-1.wav": tonalTickTock1Url,
+  "tonal-tick-tock-2.wav": tonalTickTock2Url,
+};
 
 const sounds = new Map<SoundFile, HTMLAudioElement>();
 let soundsPreloaded = false;
@@ -90,7 +120,7 @@ const mascotImages: HTMLImageElement[] = [];
 function getSound(file: SoundFile): HTMLAudioElement {
   let audio = sounds.get(file);
   if (!audio) {
-    audio = new Audio(`${import.meta.env.BASE_URL}sounds/${file}`);
+    audio = new Audio(SOUND_URLS[file]);
     audio.preload = "auto";
     sounds.set(file, audio);
   }
@@ -107,9 +137,9 @@ function preloadMascotImages(): void {
   if (mascotImagesPreloaded) return;
   mascotImagesPreloaded = true;
   Object.values(MASCOT_THEMES).forEach((theme) => {
-    [theme.animalFile, theme.treatFile].forEach((file) => {
+    [theme.animalSrc, theme.treatSrc].forEach((src) => {
       const image = new Image();
-      image.src = `${import.meta.env.BASE_URL}assets/${file}`;
+      image.src = src;
       mascotImages.push(image);
     });
   });
@@ -275,9 +305,9 @@ app.innerHTML = `
       <div class="victory-preview play-area won" id="victory-preview" aria-label="Victory preview">
         <div class="chain-stage preview-stage" id="preview-stage">
           <div class="monkey-wrap animal-wrap" id="preview-animal-wrap">
-            <img id="preview-animal" src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="A happy monkey" />
+            <img id="preview-animal" src="${MASCOT_THEMES.monkey.animalSrc}" alt="A happy monkey" />
           </div>
-          <img class="flying-banana instant" id="preview-treat" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="Banana bunch" />
+          <img class="flying-banana instant" id="preview-treat" src="${MASCOT_THEMES.monkey.treatSrc}" alt="Banana bunch" />
         </div>
       </div>
       <form class="start-form" id="settings-form">
@@ -370,9 +400,9 @@ app.innerHTML = `
         <div class="chain-stage" id="chain-stage">
           <div class="chain" id="chain" aria-label="Math examples"></div>
           <div class="monkey-wrap" id="monkey-wrap">
-            <img id="game-animal" src="${import.meta.env.BASE_URL}assets/monkey-reference.png" alt="A happy monkey" />
+            <img id="game-animal" src="${MASCOT_THEMES.monkey.animalSrc}" alt="A happy monkey" />
           </div>
-          <img class="flying-banana" id="flying-banana" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="Banana bunch" />
+          <img class="flying-banana" id="flying-banana" src="${MASCOT_THEMES.monkey.treatSrc}" alt="Banana bunch" />
         </div>
       </div>
       <div class="finish-message" id="finish-message" aria-live="polite"></div>
@@ -446,18 +476,14 @@ function selectedMascot(): MascotId {
 
 function applyMascot(mascot: MascotId): void {
   const theme = MASCOT_THEMES[mascot];
-  const assetUrl = (file: string) =>
-    `${import.meta.env.BASE_URL}assets/${file}`;
-  const animalUrl = assetUrl(theme.animalFile);
-  const treatUrl = assetUrl(theme.treatFile);
 
-  $("#game-animal").setAttribute("src", animalUrl);
+  $("#game-animal").setAttribute("src", theme.animalSrc);
   $("#game-animal").setAttribute("alt", theme.animalAlt);
-  banana.src = treatUrl;
+  banana.src = theme.treatSrc;
   banana.alt = theme.treatAlt;
-  $("#preview-animal").setAttribute("src", animalUrl);
+  $("#preview-animal").setAttribute("src", theme.animalSrc);
   $("#preview-animal").setAttribute("alt", theme.animalAlt);
-  previewTreat.src = treatUrl;
+  previewTreat.src = theme.treatSrc;
   previewTreat.alt = theme.treatAlt;
   placePreviewTreat(theme);
 }
