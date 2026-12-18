@@ -3,6 +3,7 @@ import {
   numberToWords,
   type GameSnapshot,
   type Operator,
+  type AnswerFormat,
 } from "./game-engine";
 import "./style.css";
 
@@ -10,6 +11,7 @@ const STORAGE_KEY = "banana_math_settings_v1";
 
 type MascotId = "monkey" | "cat" | "dog";
 type TickingEffect = "basic" | "tonal";
+type QuestionFormat = "words" | "digits";
 
 interface MascotTheme {
   animalFile: string;
@@ -60,6 +62,8 @@ interface SavedSettings {
   excludeOperandAnswers: boolean;
   mascot: MascotId;
   tickingEffect: TickingEffect;
+  questionFormat: QuestionFormat;
+  answerFormat: AnswerFormat;
 }
 
 const SOUND_FILES = [
@@ -181,6 +185,8 @@ const DEFAULT_SETTINGS: SavedSettings = {
   excludeOperandAnswers: true,
   mascot: "monkey",
   tickingEffect: "basic",
+  questionFormat: "words",
+  answerFormat: "words",
 };
 
 function clampInt(
@@ -221,6 +227,12 @@ function loadSettings(): SavedSettings {
         : DEFAULT_SETTINGS.mascot;
     const tickingEffect: TickingEffect =
       parsed.tickingEffect === "tonal" ? "tonal" : "basic";
+    const questionFormat: QuestionFormat =
+      parsed.questionFormat === "digits" ? "digits" : "words";
+    const answerFormat: AnswerFormat =
+      parsed.answerFormat === "digits" || parsed.answerFormat === "both"
+        ? parsed.answerFormat
+        : "words";
 
     return {
       steps: clampInt(parsed.steps, 1, 50, DEFAULT_SETTINGS.steps),
@@ -239,6 +251,8 @@ function loadSettings(): SavedSettings {
           : DEFAULT_SETTINGS.excludeOperandAnswers,
       mascot,
       tickingEffect,
+      questionFormat,
+      answerFormat,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -267,7 +281,7 @@ app.innerHTML = `
         </div>
       </div>
       <form class="start-form" id="settings-form">
-        <h2 class="sound-settings-title">Sound Settings</h2>
+        <h2 class="settings-title">Sound Settings</h2>
         <label class="field">
           <span>Ticking effect</span>
           <select name="tickingEffect">
@@ -275,13 +289,28 @@ app.innerHTML = `
             <option value="tonal">Tonal</option>
           </select>
         </label>
-        <h1 class="start-title">Round Settings</h1>
+        <h2 class="settings-title">Round Settings</h2>
         <label class="field">
           <span>Animal + treat</span>
           <select name="mascot">
             <option value="monkey">Monkey + banana</option>
             <option value="cat">Cat + fish</option>
             <option value="dog">Dog + bone</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Question format</span>
+          <select name="questionFormat">
+            <option value="words">Letters</option>
+            <option value="digits">Digits</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Answer format</span>
+          <select name="answerFormat">
+            <option value="words">Letters</option>
+            <option value="digits">Digits</option>
+            <option value="both">Both</option>
           </select>
         </label>
         <label class="field">
@@ -434,10 +463,16 @@ function applyMascot(mascot: MascotId): void {
 }
 
 function fillForm(settings: SavedSettings): void {
-  (settingsForm.elements.namedItem("tickingEffect") as HTMLSelectElement).value =
-    settings.tickingEffect;
+  (
+    settingsForm.elements.namedItem("tickingEffect") as HTMLSelectElement
+  ).value = settings.tickingEffect;
   (settingsForm.elements.namedItem("mascot") as HTMLSelectElement).value =
     settings.mascot;
+  (
+    settingsForm.elements.namedItem("questionFormat") as HTMLSelectElement
+  ).value = settings.questionFormat;
+  (settingsForm.elements.namedItem("answerFormat") as HTMLSelectElement).value =
+    settings.answerFormat;
   (settingsForm.elements.namedItem("steps") as HTMLInputElement).value = String(
     settings.steps,
   );
@@ -509,6 +544,18 @@ function readForm(): SavedSettings | string {
       .value === "tonal"
       ? "tonal"
       : "basic";
+  const questionFormat =
+    (settingsForm.elements.namedItem("questionFormat") as HTMLSelectElement)
+      .value === "digits"
+      ? "digits"
+      : "words";
+  const answerFormatValue = (
+    settingsForm.elements.namedItem("answerFormat") as HTMLSelectElement
+  ).value;
+  const answerFormat: AnswerFormat =
+    answerFormatValue === "digits" || answerFormatValue === "both"
+      ? answerFormatValue
+      : "words";
 
   if (!operators.length) return "Select at least one operation (+ or -).";
   // if (maxNumber < minNumber * 2) {
@@ -527,7 +574,23 @@ function readForm(): SavedSettings | string {
     excludeOperandAnswers,
     mascot,
     tickingEffect,
+    questionFormat,
+    answerFormat,
   };
+}
+
+function formatQuestionNumber(value: number): string {
+  return currentSettings.questionFormat === "digits"
+    ? String(value)
+    : numberToWords(value);
+}
+
+function formatAnswer(answer: number): string {
+  if (currentSettings.answerFormat === "digits") return String(answer);
+  if (currentSettings.answerFormat === "both") {
+    return `${numberToWords(answer)} / ${answer}`;
+  }
+  return numberToWords(answer);
 }
 
 function eqKey(
@@ -668,9 +731,9 @@ function createEquationRow(
   const eq = document.createElement("div");
   eq.className = "equation";
   eq.innerHTML = `
-    <span class="left-operand">${numberToWords(item.left)}</span>
+    <span class="left-operand">${formatQuestionNumber(item.left)}</span>
     <b class="operator">${item.operator}</b>
-    <span>${numberToWords(item.right)}</span>
+    <span>${formatQuestionNumber(item.right)}</span>
     <b class="equals">=</b>
   `;
 
@@ -678,6 +741,11 @@ function createEquationRow(
     const input = document.createElement("input");
     input.className = "inline-answer-input";
     input.type = "text";
+    input.inputMode =
+      currentSettings.answerFormat === "digits" ? "numeric" : "text";
+    if (currentSettings.answerFormat === "digits") {
+      input.pattern = "[0-9]*";
+    }
     input.autocomplete = "off";
     input.autocapitalize = "none";
     input.spellcheck = false;
@@ -704,7 +772,7 @@ function createEquationRow(
   } else {
     const span = document.createElement("span");
     span.className = "answer-word";
-    span.textContent = numberToWords(item.answer!);
+    span.textContent = formatAnswer(item.answer!);
     eq.appendChild(span);
   }
 
@@ -877,7 +945,12 @@ function render(state: GameSnapshot): void {
     hint.textContent = "Great! Keep going.";
     hint.className = "hint correct";
   } else {
-    hint.textContent = "Write the number in English.";
+    hint.textContent =
+      currentSettings.answerFormat === "digits"
+        ? "Write the answer with digits."
+        : currentSettings.answerFormat === "both"
+          ? "Write the answer with digits or in English."
+          : "Write the answer in English.";
     hint.className = "hint";
   }
 }
@@ -909,6 +982,7 @@ function startGameWithSettings(
     minNumber: settings.minNumber,
     operators: settings.operators,
     excludeOperandAnswers: settings.excludeOperandAnswers,
+    answerFormat: settings.answerFormat,
   });
   currentSettings = settings;
   applyMascot(settings.mascot);
@@ -953,9 +1027,7 @@ settingsForm.addEventListener("change", (event) => {
 
 settingsForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  playSound(
-    Math.random() < 0.5 ? "button-click-1.mp3" : "button-click-2.mp3",
-  );
+  playSound(Math.random() < 0.5 ? "button-click-1.mp3" : "button-click-2.mp3");
   const result = readForm();
   if (typeof result === "string") {
     settingsError.textContent = result;
@@ -992,9 +1064,7 @@ window.addEventListener("resize", () => {
 });
 
 restartButton.addEventListener("click", () => {
-  playSound(
-    Math.random() < 0.5 ? "button-click-1.mp3" : "button-click-2.mp3",
-  );
+  playSound(Math.random() < 0.5 ? "button-click-1.mp3" : "button-click-2.mp3");
   if (!engine) {
     startGameWithSettings(currentSettings, true);
     return;

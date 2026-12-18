@@ -1,5 +1,6 @@
 export type GameStatus = "idle" | "playing" | "won" | "lost";
 export type Operator = "+" | "-";
+export type AnswerFormat = "words" | "digits" | "both";
 
 export interface GameConfig {
   /** Number of correct answers needed to win. */
@@ -16,6 +17,8 @@ export interface GameConfig {
   tickMs: number;
   /** Exclude answers that match either operand (by value or word). */
   excludeOperandAnswers: boolean;
+  /** Accepted answer formats. */
+  answerFormat: AnswerFormat;
 }
 
 export interface Equation {
@@ -44,6 +47,7 @@ const DEFAULT_CONFIG: GameConfig = {
   operators: ["+", "-"],
   tickMs: 100,
   excludeOperandAnswers: true,
+  answerFormat: "words",
 };
 
 export class GameEngine {
@@ -140,11 +144,22 @@ export class GameEngine {
 
   submit(rawAnswer: string): boolean {
     if (this.status !== "playing" || !this.equation) return false;
-    const normalized = rawAnswer
+    const trimmed = rawAnswer.trim();
+    const normalizedWords = trimmed
       .trim()
       .toLowerCase()
       .replace(/[-\s]+/g, " ");
-    if (normalized !== numberToWords(this.equation.answer)) {
+    const normalizedDigits = /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+    const answerWord = numberToWords(this.equation.answer);
+    const accepted =
+      (this.config.answerFormat === "words" ||
+        this.config.answerFormat === "both") &&
+      normalizedWords === answerWord;
+    const acceptedDigits =
+      (this.config.answerFormat === "digits" ||
+        this.config.answerFormat === "both") &&
+      normalizedDigits === this.equation.answer;
+    if (!accepted && !acceptedDigits) {
       this.feedback = "wrong";
       this.emit();
       return false;
