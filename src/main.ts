@@ -187,7 +187,6 @@ app.innerHTML = `
           </div>
           <img class="flying-banana instant" id="preview-treat" src="${import.meta.env.BASE_URL}assets/banana-bunch.png" alt="Banana bunch" />
         </div>
-        <div class="finish-message">YUMMY!</div>
       </div>
       <h1 class="start-title">Round Settings</h1>
       <form class="start-form" id="settings-form">
@@ -827,11 +826,17 @@ openSettingsButton.addEventListener("click", () => {
   fillForm(currentSettings);
   gameScreen.hidden = true;
   startScreen.hidden = false;
+  requestAnimationFrame(() => {
+    startScreen.scrollTop = 0;
+    placePreviewTreat(MASCOT_THEMES[currentSettings.mascot]);
+  });
 });
 
 window.addEventListener("resize", () => {
-  placeBanana(false);
-  placePreviewTreat(MASCOT_THEMES[selectedMascot()]);
+  if (!gameScreen.hidden) placeBanana(false);
+  if (!startScreen.hidden) {
+    placePreviewTreat(MASCOT_THEMES[selectedMascot()]);
+  }
 });
 
 restartButton.addEventListener("click", () => {

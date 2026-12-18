@@ -34,9 +34,15 @@ const engine = new GameEngine({
 
 Every next expression starts with the previous answer.
 
+The settings screen offers three paired themes: monkey + banana, cat + fish,
+and dog + bone. Its victory preview uses the same scene layout and sprite sizes
+as the game. To adjust where a treat lands, edit `landingOffset.x` and
+`landingOffset.y` in `MASCOT_THEMES` in `src/main.ts`; both values are pixel
+offsets from the top-left of the animal container.
+
 ## Structure
 
 - `src/game-engine.ts` — game rules and state machine.
 - `src/main.ts` — DOM rendering and event handling.
 - `src/style.css` — responsive visual layout.
-- `public/assets/banana-bunch.png` and `monkey-reference.png` — sprites cropped from the reference image supplied with the project.
+- `public/assets/` — animal and treat sprites used by the selectable themes.
