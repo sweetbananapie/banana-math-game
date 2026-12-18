@@ -139,19 +139,19 @@ app.innerHTML = `
       <form class="start-form" id="settings-form">
         <label class="field">
           <span>Steps</span>
-          <input name="steps" type="number" min="1" max="50" required />
+          <input name="steps" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="50" required />
         </label>
         <label class="field">
           <span>Time (sec)</span>
-          <input name="durationSeconds" type="number" min="5" max="600" required />
+          <input name="durationSeconds" type="text" inputmode="numeric" pattern="[0-9]*" data-min="5" data-max="600" required />
         </label>
         <label class="field" >
           <span>Min number</span>
-          <input name="minNumber" type="number" min="1" required />
+          <input name="minNumber" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="50" required />
         </label>
         <label class="field">
           <span>Max number</span>
-          <input name="maxNumber" type="number" min="2" required />
+          <input name="maxNumber" type="text" inputmode="numeric" pattern="[0-9]*" data-min="2" data-max="200" required />
         </label>
         <div class="field">
           <span>Operations</span>
@@ -223,6 +223,22 @@ const chainStage = $("#chain-stage");
 const chain = $("#chain");
 const monkeyWrap = $("#monkey-wrap");
 const banana = $("#flying-banana") as HTMLImageElement;
+
+settingsForm
+  .querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')
+  .forEach((input) => {
+    input.addEventListener("focus", () => input.select());
+    input.addEventListener("input", () => {
+      const value = Number(input.value);
+      const min = Number(input.dataset.min);
+      const max = Number(input.dataset.max);
+      input.setCustomValidity(
+        input.value !== "" && (value < min || value > max)
+          ? `Enter a number between ${min} and ${max}.`
+          : "",
+      );
+    });
+  });
 
 let currentSettings = loadSettings();
 let engine: GameEngine | null = null;
@@ -433,12 +449,12 @@ function createEquationRow(
 ): HTMLDivElement {
   const row = document.createElement("div");
   const isEvenHuman = (index + 1) % 2 === 0;
-  row.className = `equation-row ${isEvenHuman ? "is-even" : "is-odd"} ${active ? "active" : "solved"} ${isNew ? "is-new" : ""}`;
+  row.className = `equation-row ${isEvenHuman ? "is-even" : "is-odd"} ${active ? "active" : "solved"} ${isNew ? "is-new" : ""} ${index > 0 ? "has-previous-answer" : ""}`;
 
   const eq = document.createElement("div");
   eq.className = "equation";
   eq.innerHTML = `
-    <span>${numberToWords(item.left)}</span>
+    <span class="left-operand">${numberToWords(item.left)}</span>
     <b class="operator">${item.operator}</b>
     <span>${numberToWords(item.right)}</span>
     <b class="equals">=</b>

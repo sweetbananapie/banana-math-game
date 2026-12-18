@@ -128,7 +128,7 @@ input {
   font-weight: 800;
 }
 
-.field input[type="number"] {
+.field input[inputmode="numeric"] {
   width: 96px;
   padding: 5px 10px;
   border-radius: 10px;
@@ -391,6 +391,10 @@ input {
   font-weight: 900;
   white-space: nowrap;
   box-shadow: 0 2px 0 #e4cf00;
+}
+
+.equation-row.has-previous-answer .left-operand {
+  display: none;
 }
 
 .inline-answer-input {
