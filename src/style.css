@@ -382,7 +382,8 @@ input {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 18px;
+  padding: 0 18px;
+  min-height: 38px;
   border-radius: 15px;
   background: var(--yellow);
   color: var(--ink);
@@ -400,8 +401,8 @@ input {
 .inline-answer-input {
   width: 60px;
   min-width: 120px;
-  height: 42px;
-  padding: 0 12px;
+  height: 22px;
+  padding: 0;
   border: none;
   background: transparent;
   color: var(--ink);
@@ -413,8 +414,9 @@ input {
 @media (max-width: 480px) {
   .equation {
     font-size: 18px;
-    padding: 8px 14px;
+    padding: 0 14px;
     gap: 6px;
+    min-height: 32px;
   }
   .inline-answer-input {
     width: 48px;
@@ -608,7 +610,6 @@ input {
 .start-form .start-button {
   width: 100%;
   margin-top: 4px;
-  box-shadow: 0 4px 0 var(--ink);
 }
 
 @keyframes bounce {
